@@ -7,6 +7,12 @@ on:
       - ".github/workflows/backend-ci.yml"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+env:
+  IMAGE_NAME: ghcr.io/kene24/mono-backend
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -28,11 +34,46 @@ jobs:
       - name: Run unit tests
         run: npm test
 
-  build:
-    needs: test
+  scan-dependencies:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
-      - name: Build backend image
-        run: docker build -t mono-backend:${{ github.sha }} ./backend
+      - name: Trivy - scan dependencies
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: backend
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+  build-scan-push:
+    needs: [test, scan-dependencies]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build image
+        run: docker build -t ${{ env.IMAGE_NAME }}:${{ github.sha }} ./backend
+
+      - name: Trivy - scan image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE_NAME }}:${{ github.sha }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Log in to GHCR
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Push image
+        if: github.ref == 'refs/heads/main'
+        run: docker push ${{ env.IMAGE_NAME }}:${{ github.sha }}
