@@ -7,7 +7,7 @@ app.use(express.json());
 const items = [
   { id: 1, name: "Learn Docker" },
   { id: 2, name: "Build CI pipeline" },
-  { id: 3, name: "Deploy with ArgoCD" },
+  { id: 3, name: "Deploy with ArgoCD (v3)" },
 ];
 
 app.get("/health", (req, res) => {
