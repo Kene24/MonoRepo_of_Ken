@@ -1,0 +1,46 @@
+name: Promote to prod
+
+on:
+  workflow_dispatch:
+    inputs:
+      backend_tag:
+        description: "Tag SHA 40 ký tự của image backend (để trống nếu không đổi)"
+        required: false
+      frontend_tag:
+        description: "Tag SHA 40 ký tự của image frontend (để trống nếu không đổi)"
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  promote:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Update prod overlay
+        working-directory: k8s/overlays/prod
+        env:
+          BACKEND_TAG: ${{ inputs.backend_tag }}
+          FRONTEND_TAG: ${{ inputs.frontend_tag }}
+        run: |
+          if [ -n "$BACKEND_TAG" ]; then
+            echo "$BACKEND_TAG" | grep -Eq '^[0-9a-f]{40}$' || { echo "backend_tag khong phai SHA hop le"; exit 1; }
+            kustomize edit set image ghcr.io/kene24/mono-backend=ghcr.io/kene24/mono-backend:$BACKEND_TAG
+          fi
+          if [ -n "$FRONTEND_TAG" ]; then
+            echo "$FRONTEND_TAG" | grep -Eq '^[0-9a-f]{40}$' || { echo "frontend_tag khong phai SHA hop le"; exit 1; }
+            kustomize edit set image ghcr.io/kene24/mono-frontend=ghcr.io/kene24/mono-frontend:$FRONTEND_TAG
+          fi
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add k8s/overlays/prod/kustomization.yaml
+          git diff --cached --quiet && { echo "Khong co thay doi"; exit 0; }
+          git commit -m "promote: update prod images"
+          git pull --rebase origin main
+          git push origin HEAD:main
