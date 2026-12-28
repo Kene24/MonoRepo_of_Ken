@@ -4,16 +4,17 @@ kind: Kustomization
 namespace: dev
 
 resources:
-  - ../../base
+- ../../base
 
 replicas:
-  - name: backend
-    count: 1
-  - name: frontend
-    count: 1
+- count: 1
+  name: backend
+- count: 1
+  name: frontend
 
 images:
-  - name: ghcr.io/kene24/mono-backend
-    newTag: 1b43e67a4a1e254f367937ee78ac03755af00984
-  - name: ghcr.io/kene24/mono-frontend
-    newTag: 1b43e67a4a1e254f367937ee78ac03755af00984
+- name: ghcr.io/kene24/mono-backend
+  newTag: 1b43e67a4a1e254f367937ee78ac03755af00984
+- name: ghcr.io/kene24/mono-frontend
+  newName: ghcr.io/kene24/mono-frontend
+  newTag: 277c9e42daf98e4ea794ff0912b32598eb74d6ec
