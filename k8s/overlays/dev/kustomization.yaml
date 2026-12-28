@@ -8,7 +8,7 @@ resources:
 
 replicas:
   - name: backend
-    count: 1
+    count: 2
   - name: frontend
     count: 1
 
