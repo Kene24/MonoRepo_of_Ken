@@ -20,27 +20,40 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Update prod overlay
-        working-directory: k8s/overlays/prod
+      - name: Update prod overlay and push (retry on conflict)
         env:
           BACKEND_TAG: ${{ inputs.backend_tag }}
           FRONTEND_TAG: ${{ inputs.frontend_tag }}
         run: |
-          if [ -n "$BACKEND_TAG" ]; then
-            echo "$BACKEND_TAG" | grep -Eq '^[0-9a-f]{40}$' || { echo "backend_tag khong phai SHA hop le"; exit 1; }
-            kustomize edit set image ghcr.io/kene24/mono-backend=ghcr.io/kene24/mono-backend:$BACKEND_TAG
-          fi
-          if [ -n "$FRONTEND_TAG" ]; then
-            echo "$FRONTEND_TAG" | grep -Eq '^[0-9a-f]{40}$' || { echo "frontend_tag khong phai SHA hop le"; exit 1; }
-            kustomize edit set image ghcr.io/kene24/mono-frontend=ghcr.io/kene24/mono-frontend:$FRONTEND_TAG
-          fi
-
-      - name: Commit and push
-        run: |
+          for t in "$BACKEND_TAG" "$FRONTEND_TAG"; do
+            if [ -n "$t" ] && ! echo "$t" | grep -Eq '^[0-9a-f]{40}$'; then
+              echo "Tag khong phai SHA hop le: $t"
+              exit 1
+            fi
+          done
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add k8s/overlays/prod/kustomization.yaml
-          git diff --cached --quiet && { echo "Khong co thay doi"; exit 0; }
-          git commit -m "promote: update prod images"
-          git pull --rebase origin main
-          git push origin HEAD:main
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git reset --hard origin/main
+            cd k8s/overlays/prod
+            if [ -n "$BACKEND_TAG" ]; then
+              kustomize edit set image "ghcr.io/kene24/mono-backend=ghcr.io/kene24/mono-backend:$BACKEND_TAG"
+            fi
+            if [ -n "$FRONTEND_TAG" ]; then
+              kustomize edit set image "ghcr.io/kene24/mono-frontend=ghcr.io/kene24/mono-frontend:$FRONTEND_TAG"
+            fi
+            cd ../../..
+            git add k8s/overlays/prod/kustomization.yaml
+            if git diff --cached --quiet; then
+              echo "Khong co thay doi"
+              exit 0
+            fi
+            git commit -m "promote: update prod images"
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "Push that bai (lan $attempt), thu lai"
+            sleep $((RANDOM % 5 + 3))
+          done
+          exit 1

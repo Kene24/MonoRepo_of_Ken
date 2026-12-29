@@ -79,24 +79,35 @@ jobs:
         run: docker push ${{ env.IMAGE_NAME }}:${{ github.sha }}
 
   update-manifest:
-      needs: build-scan-push
-      if: github.ref == 'refs/heads/main'
-      runs-on: ubuntu-latest
-      permissions:
-        contents: write
-      steps:
-        - uses: actions/checkout@v5
+    needs: build-scan-push
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
 
-        - name: Update image tag in dev overlay
-          working-directory: k8s/overlays/dev
-          run: kustomize edit set image ghcr.io/kene24/mono-backend=ghcr.io/kene24/mono-backend:${{ github.sha }}
-
-        - name: Commit and push
-          run: |
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Update dev overlay and push (retry on conflict)
+        env:
+          IMAGE: ghcr.io/kene24/mono-backend
+          TAG: ${{ github.sha }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git reset --hard origin/main
+            (cd k8s/overlays/dev && kustomize edit set image "$IMAGE=$IMAGE:$TAG")
             git add k8s/overlays/dev/kustomization.yaml
-            git diff --cached --quiet && exit 0
-            git commit -m "ci: deploy backend ${{ github.sha }} to dev"
-            git pull --rebase origin main
-            git push origin HEAD:main
+            if git diff --cached --quiet; then
+              echo "Khong co thay doi"
+              exit 0
+            fi
+            git commit -m "ci: deploy backend $TAG to dev"
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "Push that bai (lan $attempt), thu lai"
+            sleep $((RANDOM % 5 + 3))
+          done
+          exit 1
