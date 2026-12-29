@@ -17,4 +17,4 @@ images:
   newTag: 1b43e67a4a1e254f367937ee78ac03755af00984
 - name: ghcr.io/kene24/mono-frontend
   newName: ghcr.io/kene24/mono-frontend
-  newTag: 277c9e42daf98e4ea794ff0912b32598eb74d6ec
+  newTag: e09aeaf83a73c04a9db1eb4005fa53fc4e6f5ac1
