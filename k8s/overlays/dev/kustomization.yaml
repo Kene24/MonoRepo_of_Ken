@@ -14,7 +14,8 @@ replicas:
 
 images:
 - name: ghcr.io/kene24/mono-backend
-  newTag: 1b43e67a4a1e254f367937ee78ac03755af00984
+  newName: ghcr.io/kene24/mono-backend
+  newTag: e09aeaf83a73c04a9db1eb4005fa53fc4e6f5ac1
 - name: ghcr.io/kene24/mono-frontend
   newName: ghcr.io/kene24/mono-frontend
   newTag: e09aeaf83a73c04a9db1eb4005fa53fc4e6f5ac1
